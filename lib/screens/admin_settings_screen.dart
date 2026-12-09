@@ -16,10 +16,13 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   final _freeThresholdCtrl = TextEditingController();
   final _handlingFeeCtrl = TextEditingController();
   final _surgeFeeCtrl = TextEditingController();
+  final _surgeAlertTextCtrl = TextEditingController();
+  final _perKmRateCtrl = TextEditingController();
   final _radiusCtrl = TextEditingController();
   final _commissionCtrl = TextEditingController();
 
   bool _isSurgeActive = false;
+  String _surgeType = 'rain';
   bool _loaded = false;
   bool _saving = false;
 
@@ -29,6 +32,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     _freeThresholdCtrl.dispose();
     _handlingFeeCtrl.dispose();
     _surgeFeeCtrl.dispose();
+    _surgeAlertTextCtrl.dispose();
+    _perKmRateCtrl.dispose();
     _radiusCtrl.dispose();
     _commissionCtrl.dispose();
     super.dispose();
@@ -42,8 +47,11 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         'deliveryFee': ParseUtils.toDouble(_deliveryFeeCtrl.text, 25),
         'freeDeliveryThreshold': ParseUtils.toDouble(_freeThresholdCtrl.text, 199),
         'handlingFee': ParseUtils.toDouble(_handlingFeeCtrl.text, 5),
-        'surgeFee': ParseUtils.toDouble(_surgeFeeCtrl.text, 15),
+        'surgeFee': ParseUtils.toDouble(_surgeFeeCtrl.text, 10),
         'isSurgeActive': _isSurgeActive,
+        'surgeType': _surgeType,
+        'surgeAlertText': _surgeAlertTextCtrl.text.trim(),
+        'riderPerKmRate': ParseUtils.toDouble(_perKmRateCtrl.text, 8),
         'deliveryRadiusKm': ParseUtils.toDouble(_radiusCtrl.text, 7),
         'adminCommissionPercent': ParseUtils.toDouble(_commissionCtrl.text, 10),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -84,10 +92,14 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             _deliveryFeeCtrl.text = ParseUtils.toDouble(d['deliveryFee'], 25).toStringAsFixed(0);
             _freeThresholdCtrl.text = ParseUtils.toDouble(d['freeDeliveryThreshold'], 199).toStringAsFixed(0);
             _handlingFeeCtrl.text = ParseUtils.toDouble(d['handlingFee'], 5).toStringAsFixed(0);
-            _surgeFeeCtrl.text = ParseUtils.toDouble(d['surgeFee'], 15).toStringAsFixed(0);
+            _surgeFeeCtrl.text = ParseUtils.toDouble(d['surgeFee'], 10).toStringAsFixed(0);
+            _surgeAlertTextCtrl.text = (d['surgeAlertText'] ?? '').toString();
+            _perKmRateCtrl.text = ParseUtils.toDouble(d['riderPerKmRate'], 8).toStringAsFixed(0);
             _radiusCtrl.text = ParseUtils.toDouble(d['deliveryRadiusKm'], 7).toStringAsFixed(1);
             _commissionCtrl.text = ParseUtils.toDouble(d['adminCommissionPercent'], 10).toStringAsFixed(1);
             _isSurgeActive = d['isSurgeActive'] == true;
+            final st = (d['surgeType'] ?? 'rain').toString().toLowerCase();
+            _surgeType = (st == 'peak' || st == 'custom') ? st : 'rain';
             _loaded = true;
           }
 
@@ -109,18 +121,59 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     _field(_deliveryFeeCtrl, 'Standard Delivery Fee (₹)'),
                     _field(_freeThresholdCtrl, 'Free Delivery Above (₹)'),
                     _field(_handlingFeeCtrl, 'Platform Handling Fee (₹)'),
+                    _field(_perKmRateCtrl, 'Delivery Partner Per-KM Rate (₹/km)'),
                     _field(_radiusCtrl, 'Store Delivery Radius (km)'),
                     _field(_commissionCtrl, 'Admin Commission (%)'),
                     const Divider(height: 22),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Rain / Peak Surge Fee', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                      subtitle: const Text('Apply extra surge charge during rain or peak hours', style: TextStyle(fontSize: 11.5)),
+                      title: const Text('Rain / Peak Surge Alert & Fee', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      subtitle: const Text('Shows live surge banner on Delivery Partner Home & adds extra surge pay', style: TextStyle(fontSize: 11.5)),
                       value: _isSurgeActive,
                       activeThumbColor: AppColors.accentOrange,
                       onChanged: (v) => setState(() => _isSurgeActive = v),
                     ),
-                    if (_isSurgeActive) _field(_surgeFeeCtrl, 'Surge Fee Amount (₹)'),
+                    if (_isSurgeActive) ...[
+                      const SizedBox(height: 6),
+                      const Text('Surge Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('🌧️ Rain Surge'),
+                            selected: _surgeType == 'rain',
+                            onSelected: (_) => setState(() => _surgeType = 'rain'),
+                          ),
+                          ChoiceChip(
+                            label: const Text('⚡ Peak Surge'),
+                            selected: _surgeType == 'peak',
+                            onSelected: (_) => setState(() => _surgeType = 'peak'),
+                          ),
+                          ChoiceChip(
+                            label: const Text('🎉 Custom Surge'),
+                            selected: _surgeType == 'custom',
+                            onSelected: (_) => setState(() => _surgeType = 'custom'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      _field(_surgeFeeCtrl, 'Extra Surge Per Order (₹)'),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: TextField(
+                          controller: _surgeAlertTextCtrl,
+                          decoration: InputDecoration(
+                            labelText: 'Surge Alert Sentence (optional)',
+                            hintText: _surgeType == 'rain'
+                                ? 'Rain Surge Active! Earn ₹${_surgeFeeCtrl.text.isEmpty ? '10' : _surgeFeeCtrl.text} extra per order'
+                                : 'Peak Surge Active! Earn ₹${_surgeFeeCtrl.text.isEmpty ? '10' : _surgeFeeCtrl.text} extra per order',
+                            isDense: true,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
