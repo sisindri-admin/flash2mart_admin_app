@@ -482,6 +482,10 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> with SingleTi
     final marginController = TextEditingController(text: initMargin.toStringAsFixed(0));
     final mrpController = TextEditingController(text: initMrp.toStringAsFixed(0));
     final stockController = TextEditingController(text: initStock.toString());
+    final int initOrder = isNew ? 0 : ParseUtils.toInt(data?['displayOrder'] ?? data?['order'], 0);
+    final displayOrderController = TextEditingController(text: initOrder > 0 ? initOrder.toString() : '');
+    String selectedMerchantId = (data?['merchantId'] ?? '').toString().trim();
+    String selectedStoreName = (data?['storeName'] ?? data?['shopName'] ?? 'Flash2Mart Official').toString().trim();
 
     final List<String> productImages = data != null ? _extractImages(data) : [];
     bool isPicking = false;
@@ -983,6 +987,77 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> with SingleTi
                             ],
                           ),
                           const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: StreamBuilder<QuerySnapshot>(
+                                  stream: FirebaseFirestore.instance.collection('merchants').snapshots(),
+                                  builder: (mCtx, mSnap) {
+                                    final docs = mSnap.data?.docs ?? [];
+                                    final items = <DropdownMenuItem<String>>[
+                                      const DropdownMenuItem(
+                                        value: '',
+                                        child: Text('Flash2Mart Official', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5)),
+                                      ),
+                                    ];
+                                    for (final md in docs) {
+                                      final mData = md.data() as Map<String, dynamic>? ?? {};
+                                      final sName = (mData['storeName'] ?? mData['shopName'] ?? mData['name'] ?? 'Merchant').toString().trim();
+                                      items.add(
+                                        DropdownMenuItem(
+                                          value: md.id,
+                                          child: Text(sName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+                                        ),
+                                      );
+                                    }
+                                    final validValue = items.any((i) => i.value == selectedMerchantId) ? selectedMerchantId : '';
+                                    return DropdownButtonFormField<String>(
+                                      initialValue: validValue,
+                                      isExpanded: true,
+                                      decoration: InputDecoration(
+                                        labelText: 'Select Merchant Shop',
+                                        isDense: true,
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                      items: items,
+                                      onChanged: (val) {
+                                        final chosenId = val ?? '';
+                                        String chosenName = 'Flash2Mart Official';
+                                        if (chosenId.isNotEmpty) {
+                                          for (final md in docs) {
+                                            if (md.id == chosenId) {
+                                              final mData = md.data() as Map<String, dynamic>? ?? {};
+                                              chosenName = (mData['storeName'] ?? mData['shopName'] ?? mData['name'] ?? 'Merchant').toString().trim();
+                                              break;
+                                            }
+                                          }
+                                        }
+                                        setModalState(() {
+                                          selectedMerchantId = chosenId;
+                                          selectedStoreName = chosenName;
+                                        });
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: displayOrderController,
+                                  keyboardType: TextInputType.number,
+                                  decoration: InputDecoration(
+                                    labelText: 'Order (1,2,3)',
+                                    hintText: 'e.g. 1',
+                                    isDense: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
                           TextField(
                             controller: descController,
                             maxLines: 2,
@@ -1043,6 +1118,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> with SingleTi
                             final double finalCustomer = finalMerchant + finalMargin;
                             final double finalMrp = double.tryParse(mrpController.text.trim()) ?? finalCustomer;
                             final int finalStock = int.tryParse(stockController.text.trim()) ?? 0;
+                            final int finalOrder = int.tryParse(displayOrderController.text.trim()) ?? 0;
                             final String primaryImg = productImages.isNotEmpty ? productImages.first : '';
 
                             final messenger = ScaffoldMessenger.of(this.context);
@@ -1068,6 +1144,11 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> with SingleTi
                               'customerPrice': finalCustomer,
                               'marketPrice': finalMrp,
                               'stock': finalStock,
+                              'displayOrder': finalOrder > 0 ? finalOrder : 9999,
+                              'order': finalOrder > 0 ? finalOrder : 9999,
+                              'merchantId': selectedMerchantId,
+                              'storeName': selectedStoreName.isNotEmpty ? selectedStoreName : 'Flash2Mart Official',
+                              'shopName': selectedStoreName.isNotEmpty ? selectedStoreName : 'Flash2Mart Official',
                               if (primaryImg.isNotEmpty) 'imageUrl': primaryImg,
                               if (primaryImg.isNotEmpty) 'imageBase64': primaryImg,
                               if (productImages.isNotEmpty) 'images': productImages,
@@ -1080,8 +1161,6 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> with SingleTi
                               payload['productId'] = newRef.id;
                               payload['id'] = newRef.id;
                               payload['createdByAdmin'] = true;
-                              payload['storeName'] = 'Flash2Mart Official';
-                              payload['shopName'] = 'Flash2Mart Official';
                               payload['createdAt'] = FieldValue.serverTimestamp();
                               await newRef.set(payload);
                             } else {

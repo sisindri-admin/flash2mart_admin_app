@@ -509,6 +509,36 @@ class _AdminMerchantsScreenState extends State<AdminMerchantsScreen> with Single
                     ],
                   ],
                 ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0369A1),
+                          side: const BorderSide(color: Color(0xFF7DD3FC)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                        ),
+                        onPressed: () => _openEditMerchantDialog(context, docId, data),
+                        icon: const Icon(Icons.edit_location_alt_rounded, size: 15),
+                        label: const Text('EDIT STORE & LAT/LNG', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.accentRed,
+                        side: const BorderSide(color: Color(0xFFFCA5A5)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                      ),
+                      onPressed: () => _confirmDeleteMerchant(context, docId, shopName),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 15),
+                      label: const Text('DELETE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -642,6 +672,214 @@ class _AdminMerchantsScreenState extends State<AdminMerchantsScreen> with Single
             Text(sub, style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
           ],
         ),
+      ),
+    );
+  }
+
+  void _openEditMerchantDialog(BuildContext context, String docId, Map<String, dynamic> data) {
+    final storeNameCtrl = TextEditingController(text: (data['storeName'] ?? data['shopName'] ?? data['name'] ?? '').toString());
+    final ownerNameCtrl = TextEditingController(text: (data['ownerName'] ?? data['name'] ?? '').toString());
+    final phoneCtrl = TextEditingController(text: (data['phone'] ?? data['phoneNumber'] ?? data['mobile'] ?? '').toString());
+    final addressCtrl = TextEditingController(text: (data['address'] ?? data['storeAddress'] ?? '').toString());
+
+    double initLat = 0;
+    double initLng = 0;
+    final loc = data['storeLocation'] ?? data['location'];
+    if (loc is GeoPoint) {
+      initLat = loc.latitude;
+      initLng = loc.longitude;
+    } else if (data['latitude'] is num && data['longitude'] is num) {
+      initLat = (data['latitude'] as num).toDouble();
+      initLng = (data['longitude'] as num).toDouble();
+    }
+    final latCtrl = TextEditingController(text: initLat != 0 ? initLat.toString() : '');
+    final lngCtrl = TextEditingController(text: initLng != 0 ? initLng.toString() : '');
+
+    showDialog(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Row(
+          children: [
+            Icon(Icons.storefront_rounded, color: AppColors.primaryPurple, size: 22),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text('Edit Merchant & Location', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: storeNameCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Store Name *',
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ownerNameCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Owner Name',
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: 'Phone Number',
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: addressCtrl,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: 'Store Address',
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: latCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                      decoration: InputDecoration(
+                        labelText: 'Latitude',
+                        hintText: '14.4426',
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: lngCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                      decoration: InputDecoration(
+                        labelText: 'Longitude',
+                        hintText: '79.9865',
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dlgCtx),
+            child: const Text('CANCEL', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryPurple,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () async {
+              final sName = storeNameCtrl.text.trim();
+              if (sName.isEmpty) return;
+
+              final messenger = ScaffoldMessenger.of(context);
+              final latStr = latCtrl.text.trim();
+              final lngStr = lngCtrl.text.trim();
+              final double? parsedLat = latStr.isEmpty ? null : double.tryParse(latStr);
+              final double? parsedLng = lngStr.isEmpty ? null : double.tryParse(lngStr);
+
+              if ((latStr.isNotEmpty || lngStr.isNotEmpty) &&
+                  (parsedLat == null || parsedLng == null || parsedLat < -90 || parsedLat > 90 || parsedLng < -180 || parsedLng > 180)) {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Please enter valid Latitude (-90 to 90) and Longitude (-180 to 180).'),
+                    backgroundColor: AppColors.accentRed,
+                  ),
+                );
+                return;
+              }
+
+              Navigator.pop(dlgCtx);
+
+              final updateData = <String, dynamic>{
+                'storeName': sName,
+                'shopName': sName,
+                'ownerName': ownerNameCtrl.text.trim(),
+                'name': ownerNameCtrl.text.trim().isNotEmpty ? ownerNameCtrl.text.trim() : sName,
+                'phone': phoneCtrl.text.trim(),
+                'phoneNumber': phoneCtrl.text.trim(),
+                'address': addressCtrl.text.trim(),
+                'storeAddress': addressCtrl.text.trim(),
+                'updatedAt': FieldValue.serverTimestamp(),
+              };
+
+              if (parsedLat != null && parsedLng != null) {
+                final geo = GeoPoint(parsedLat, parsedLng);
+                updateData['latitude'] = parsedLat;
+                updateData['longitude'] = parsedLng;
+                updateData['storeLocation'] = geo;
+                updateData['location'] = geo;
+              }
+
+              await FirebaseFirestore.instance.collection('merchants').doc(docId).set(updateData, SetOptions(merge: true));
+
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text('Updated "$sName" & synced location!'),
+                  backgroundColor: AppColors.accentGreen,
+                ),
+              );
+            },
+            child: const Text('SAVE & SYNC', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteMerchant(BuildContext context, String docId, String shopName) {
+    showDialog(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Delete Merchant Store?', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        content: Text('Are you sure you want to delete "$shopName"? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dlgCtx),
+            child: const Text('CANCEL', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.accentRed, foregroundColor: Colors.white),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(dlgCtx);
+              await FirebaseFirestore.instance.collection('merchants').doc(docId).delete();
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text('Deleted "$shopName".'),
+                  backgroundColor: AppColors.accentRed,
+                ),
+              );
+            },
+            child: const Text('DELETE', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
       ),
     );
   }
