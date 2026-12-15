@@ -484,6 +484,22 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> with SingleTi
     final stockController = TextEditingController(text: initStock.toString());
     final int initOrder = isNew ? 0 : ParseUtils.toInt(data?['displayOrder'] ?? data?['order'], 0);
     final displayOrderController = TextEditingController(text: initOrder > 0 ? initOrder.toString() : '');
+    final brandController = TextEditingController(text: (data?['brand'] ?? '').toString());
+    final shelfLifeController = TextEditingController(text: (data?['shelfLife'] ?? '').toString());
+    final originController = TextEditingController(text: (data?['countryOfOrigin'] ?? 'India').toString());
+    final specsController = TextEditingController(
+      text: (data?['specifications'] is Map)
+          ? (data!['specifications'] as Map).entries.map((e) => '${e.key}: ${e.value}').join('\n')
+          : (data?['specifications'] ?? '').toString(),
+    );
+    final List<Map<String, dynamic>> variantsList = [];
+    if (data?['variants'] is List) {
+      for (final v in data!['variants'] as List) {
+        if (v is Map) {
+          variantsList.add(Map<String, dynamic>.from(v));
+        }
+      }
+    }
     String selectedMerchantId = (data?['merchantId'] ?? '').toString().trim();
     String selectedStoreName = (data?['storeName'] ?? data?['shopName'] ?? 'Flash2Mart Official').toString().trim();
 
@@ -1060,11 +1076,235 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> with SingleTi
                           const SizedBox(height: 10),
                           TextField(
                             controller: descController,
-                            maxLines: 2,
+                            maxLines: 3,
                             decoration: InputDecoration(
-                              labelText: 'Description (Optional)',
+                              labelText: 'Product Description',
+                              hintText: 'Full product details for Customer App...',
                               isDense: true,
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: brandController,
+                                  decoration: InputDecoration(
+                                    labelText: 'Brand',
+                                    hintText: 'e.g. Freedom',
+                                    isDense: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: shelfLifeController,
+                                  decoration: InputDecoration(
+                                    labelText: 'Shelf Life',
+                                    hintText: 'e.g. 9 Months',
+                                    isDense: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: originController,
+                                  decoration: InputDecoration(
+                                    labelText: 'Origin',
+                                    hintText: 'India',
+                                    isDense: true,
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: specsController,
+                            maxLines: 3,
+                            decoration: InputDecoration(
+                              labelText: 'Specifications (Key: Value per line)',
+                              hintText: 'Storage: Cool & dry place\nIngredients: Refined Sunflower Oil',
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'Variants / Sub-Quantities (e.g. 1 Ltr, 2 Ltr, 5 Ltr)',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textDark),
+                                    ),
+                                    TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      onPressed: () {
+                                        final vUnitCtrl = TextEditingController();
+                                        final vPriceCtrl = TextEditingController();
+                                        final vMrpCtrl = TextEditingController();
+                                        final vStockCtrl = TextEditingController(text: '20');
+                                        String vImg = '';
+                                        showDialog(
+                                          context: ctx,
+                                          builder: (vDlgCtx) => StatefulBuilder(
+                                            builder: (vCtx, setVarState) => AlertDialog(
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                              title: const Text('Add Variant / Pack Size', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                                              content: SingleChildScrollView(
+                                                child: Column(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    TextField(
+                                                      controller: vUnitCtrl,
+                                                      decoration: InputDecoration(
+                                                        labelText: 'Pack Label / Unit *',
+                                                        hintText: 'e.g. 5 Ltr Can',
+                                                        isDense: true,
+                                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    Row(
+                                                      children: [
+                                                        Expanded(
+                                                          child: TextField(
+                                                            controller: vPriceCtrl,
+                                                            keyboardType: TextInputType.number,
+                                                            decoration: InputDecoration(
+                                                              labelText: 'Price (₹) *',
+                                                              isDense: true,
+                                                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(width: 8),
+                                                        Expanded(
+                                                          child: TextField(
+                                                            controller: vMrpCtrl,
+                                                            keyboardType: TextInputType.number,
+                                                            decoration: InputDecoration(
+                                                              labelText: 'MRP (₹)',
+                                                              isDense: true,
+                                                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    TextField(
+                                                      controller: vStockCtrl,
+                                                      keyboardType: TextInputType.number,
+                                                      decoration: InputDecoration(
+                                                        labelText: 'Stock Qty',
+                                                        isDense: true,
+                                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 10),
+                                                    Row(
+                                                      children: [
+                                                        OutlinedButton.icon(
+                                                          onPressed: () async {
+                                                            final picked = await AdminImageHelper.pickAndCompressBase64(targetWidth: 320);
+                                                            if (picked != null) {
+                                                              setVarState(() => vImg = picked);
+                                                            }
+                                                          },
+                                                          icon: const Icon(Icons.photo_library_outlined, size: 16),
+                                                          label: Text(vImg.isEmpty ? 'Variant Image (Opt)' : 'Change Image', style: const TextStyle(fontSize: 11.5)),
+                                                        ),
+                                                        if (vImg.isNotEmpty) ...[
+                                                          const SizedBox(width: 8),
+                                                          const Icon(Icons.check_circle_rounded, color: AppColors.accentGreen, size: 18),
+                                                        ],
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () => Navigator.pop(vDlgCtx),
+                                                  child: const Text('CANCEL'),
+                                                ),
+                                                ElevatedButton(
+                                                  onPressed: () {
+                                                    final label = vUnitCtrl.text.trim();
+                                                    final p = double.tryParse(vPriceCtrl.text.trim()) ?? 0;
+                                                    if (label.isEmpty || p <= 0) return;
+                                                    final mrp = double.tryParse(vMrpCtrl.text.trim()) ?? p;
+                                                    final stk = int.tryParse(vStockCtrl.text.trim()) ?? 0;
+                                                    setModalState(() {
+                                                      variantsList.add({
+                                                        'label': label,
+                                                        'unit': label,
+                                                        'price': p,
+                                                        'marketPrice': mrp >= p ? mrp : p,
+                                                        'stock': stk,
+                                                        if (vImg.isNotEmpty) 'imageUrl': vImg,
+                                                      });
+                                                    });
+                                                    Navigator.pop(vDlgCtx);
+                                                  },
+                                                  child: const Text('ADD'),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.add_circle_outline_rounded, size: 15),
+                                      label: const Text('Add Variant', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                    ),
+                                  ],
+                                ),
+                                if (variantsList.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: List.generate(variantsList.length, (vi) {
+                                      final v = variantsList[vi];
+                                      final lbl = (v['label'] ?? v['unit'] ?? '').toString();
+                                      final vp = ParseUtils.toDouble(v['price']);
+                                      final vs = ParseUtils.toInt(v['stock'], 0);
+                                      return Chip(
+                                        label: Text(
+                                          '$lbl • ₹${vp.toStringAsFixed(0)} (Stk:$vs)',
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                        ),
+                                        backgroundColor: Colors.white,
+                                        deleteIcon: const Icon(Icons.close_rounded, size: 15),
+                                        onDeleted: () {
+                                          setModalState(() => variantsList.removeAt(vi));
+                                        },
+                                      );
+                                    }),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],
@@ -1133,6 +1373,11 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> with SingleTi
                               'subCategory': subCatController.text.trim(),
                               'childCategory': childCatController.text.trim(),
                               'description': descController.text.trim(),
+                              'brand': brandController.text.trim(),
+                              'shelfLife': shelfLifeController.text.trim(),
+                              'countryOfOrigin': originController.text.trim().isEmpty ? 'India' : originController.text.trim(),
+                              'specifications': specsController.text.trim(),
+                              'variants': variantsList,
                               'isApproved': true,
                               'isApprovedByAdmin': true,
                               'status': 'approved',
