@@ -10,20 +10,20 @@ class AdminImageHelper {
   /// Pick an image from Gallery/Camera and compress to < 80KB Base64 data URI
   static Future<String?> pickAndCompressBase64({
     ImageSource source = ImageSource.gallery,
-    int targetWidth = 300,
+    int targetWidth = 720,
   }) async {
     try {
       final XFile? file = await _picker.pickImage(
         source: source,
-        imageQuality: 60,
-        maxWidth: 400,
-        maxHeight: 400,
+        imageQuality: 85,
+        maxWidth: 800,
+        maxHeight: 800,
       );
       if (file == null) return null;
       final Uint8List rawBytes = await file.readAsBytes();
       Uint8List compressed = await _compressBytes(rawBytes, targetWidth: targetWidth);
-      if (compressed.lengthInBytes > 85000) {
-        compressed = await _compressBytes(compressed, targetWidth: 200);
+      if (compressed.lengthInBytes > 180000) {
+        compressed = await _compressBytes(compressed, targetWidth: 500);
       }
       return 'data:image/jpeg;base64,${base64Encode(compressed)}';
     } catch (e) {
